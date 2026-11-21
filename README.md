@@ -106,13 +106,18 @@ Parameter **names** were captured from the web app; some **value formats** were 
 
 When you confirm a format, update the defaults in `src/endpoints.zig`.
 
-## Agent skill
+## Claude plugin: dnse-wealth
 
-`skills/entradex/SKILL.md` teaches a coding agent (Claude Code, Codex, …) which command answers which question, what the fields mean, and the safety rules. For Claude Code, link it into a project or your user skills:
+`plugins/dnse-wealth/` is a Claude plugin that pairs this CLI with DNSE's MCP server (market, company, financial, sector and strategy data). It adds skills for portfolio reviews against your written rules, rebalancing plans, stock research, theses, sector cycles and market briefs. Its `entradex` skill (`plugins/dnse-wealth/skills/entradex/SKILL.md`) tells Claude which CLI command answers which question.
 
-```sh
-mkdir -p ~/.claude/skills && ln -s "$PWD/skills/entradex" ~/.claude/skills/entradex
+This repo is also a plugin marketplace, so in Claude Code:
+
 ```
+/plugin marketplace add ~/Code/hieuhani/entradex     # or <owner>/entradex once it's on GitHub
+/plugin install dnse-wealth@entradex
+```
+
+Put the CLI on your PATH (`zig build -Doptimize=ReleaseSafe --prefix ~/.local`) and run `entradex login` yourself; without it the plugin falls back to market data plus your `portfolio/holdings.md` snapshot. See `plugins/dnse-wealth/README.md` for setup, the DNSE sign-in and the strategy guard.
 
 ## Testing without hitting DNSE
 
@@ -140,6 +145,7 @@ src/http.zig        login POST + bearer GET (no other methods, no redirects)
 src/session.zig     session file (0600)
 src/util.zig        Vietnam-local dates, JWT expiry
 src/openapi.zig     official OpenAPI HMAC client
-skills/entradex/    agent skill
+.claude-plugin/       marketplace.json (this repo is a plugin marketplace)
+plugins/dnse-wealth/  Claude plugin: DNSE MCP + portfolio skills + the entradex skill
 tests/              mock server
 ```

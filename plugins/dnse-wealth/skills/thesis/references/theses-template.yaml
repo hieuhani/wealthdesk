@@ -1,0 +1,21 @@
+# Thesis registry: one entry per satellite stock.
+# The review can only say "cut" or "buy more" against what is written here.
+
+_template:
+  symbol: XXX
+  sector: TODO
+  written: YYYY-MM-DD
+  bought_because: TODO            # what has to happen for this to work, and by when
+  key_metrics:                    # checked every quarter
+    - TODO                        # e.g. "gross margin", "credit growth", "same-store sales"
+  sector_driver: TODO             # e.g. hog price, HRC price, market turnover
+  kill_criteria:                  # fundamental; any one true → exit regardless of price
+    - TODO
+  review_level_pct: 20            # % below breakeven that forces a review (not an auto-sell)
+  target_weight_pct: TODO
+  add_when: TODO                  # e.g. "Q results confirm margin recovery"
+  horizon: TODO                   # e.g. 12–24 months
+  status: active                  # active | under_review | weakening | broken | exiting | no_thesis
+  notes: []                       # - "YYYY-MM-DD: review note"
+
+holdings: {}

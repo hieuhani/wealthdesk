@@ -1,0 +1,17 @@
+{
+  "description": "Keep DNSE MCP strategy tools read-only: block create/save/rename/delete/activate/deactivate.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "mcp__.*[Dd][Nn][Ss][Ee].*__strategy_(create|save|rename|delete|activate|deactivate)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/guard-strategy.sh\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

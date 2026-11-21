@@ -1,0 +1,22 @@
+{
+  "name": "dnse-wealth",
+  "version": "0.1.0",
+  "description": "Rule-based portfolio management for a DNSE EntradeX account: weekly reviews, rebalancing plans, stock research, theses, sector cycles and market briefs, using DNSE MCP market data and the read-only entradex CLI.",
+  "author": {
+    "name": "Hieu"
+  },
+  "keywords": [
+    "dnse",
+    "entradex",
+    "vietnam",
+    "portfolio",
+    "stocks",
+    "investing"
+  ],
+  "mcpServers": {
+    "dnse": {
+      "type": "http",
+      "url": "https://mcp.dnse.com.vn/mcp"
+    }
+  }
+}

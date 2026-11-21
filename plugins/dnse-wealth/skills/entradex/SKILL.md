@@ -1,6 +1,6 @@
 ---
 name: entradex
-description: Read a DNSE EntradeX brokerage account through the read-only `entradex` CLI — positions with cost basis, cash, account value history, P&L, orders, cash flows, dividends. Use for any question about the user's own EntradeX/DNSE portfolio or trades.
+description: Read a DNSE EntradeX brokerage account through the read-only `entradex` CLI — positions with cost basis, cash, account value history, P&L, orders, cash flows, dividends, fees, trading scorecard, Trứng vàng, derivatives. Use for any question about the user's own EntradeX/DNSE portfolio or trades, and whenever another dnse-wealth skill needs live account data.
 ---
 
 # EntradeX (read-only)
@@ -9,6 +9,7 @@ The `entradex` CLI wraps the EntradeX web app's read-only endpoints. Every data 
 
 ## Before the first call
 
+0. Run `command -v entradex`. If it isn't found (Claude app, cloud session, another machine), live account data isn't available here: use the user's `portfolio/holdings.md` snapshot (see the portfolio-review skill for where it lives), state its date, and take current prices from DNSE MCP `price_get_history`. Don't try to install or build the CLI unless the user asks.
 1. Run `entradex status`.
    - Exit `0`: logged in; it shows the default account and how long the token lasts.
    - Exit `2`: not logged in or expired. **Ask the user to run `entradex login` themselves** in their terminal. Never ask for, type, or handle their password, and never set `ENTRADEX_PASSWORD` yourself.

@@ -31,7 +31,9 @@ curl -s http://127.0.0.1:8765/__log      # requests the mock received (method, p
 | `src/session.zig` | `~/.config/entradex/session.json` (0600): token, default account, created_at |
 | `src/util.zig` | Vietnam-local dates (fixed UTC+7), JWT `exp` decoding |
 | `src/openapi.zig` | official OpenAPI client (`entradex openapi accounts`) |
-| `skills/entradex/SKILL.md` | agent skill: question → command → fields, safety rules |
+| `.claude-plugin/marketplace.json` | makes the repo a plugin marketplace (`/plugin install dnse-wealth@entradex`) |
+| `plugins/dnse-wealth/` | Claude plugin: DNSE MCP (declared inline in its `plugin.json`), 7 skills, strategy-guard hook |
+| `plugins/dnse-wealth/skills/entradex/SKILL.md` | agent skill: question → command → fields, safety rules |
 | `tests/mock_server.py` | local mock of login + a few endpoints |
 
 ## Hard rules
@@ -47,9 +49,17 @@ curl -s http://127.0.0.1:8765/__log      # requests the mock received (method, p
 
 1. Add a row to `endpoints.all` in `src/endpoints.zig`: `command`, `host` (`api`/`api-ds`/`api-bo`), `path` (use `{account}` / `{custody}` for path substitution), `params` with a `Source` (`account`, `custody`, `from_date`, `to_date`, `page_size`, `page_index`, `literal`, or `flag = "<cli flag>"`), `default_days`, `summary`, `returns`. Set `derivative = true` when the account is the derivative sub-account (it then never falls back to the stock default).
 2. If it introduces a new optional flag, add the name to `named_flags` in `main.zig`.
-3. Add a `buildUrl` test, update the README command table and `skills/entradex/SKILL.md`.
+3. Add a `buildUrl` test, update the README command table and `plugins/dnse-wealth/skills/entradex/SKILL.md`. If the new data helps a workflow, reference it from the relevant plugin skill (e.g. `portfolio-review`, `rebalance-plan`).
 
 Endpoint inventory with response fields: see the Wealth Management project doc `portfolio/entradex-api-notes.md` (or `entradex endpoints --json`).
+
+## Plugin (plugins/dnse-wealth)
+
+- Skills: `entradex`, `portfolio-review`, `rebalance-plan`, `stock-research`, `thesis`, `sector-cycle`, `market-brief`. User rules live outside the plugin in `portfolio/ips.yaml`, `theses.yaml`, `holdings.md` (claude.ai Project docs, `$DNSE_WEALTH_HOME`, or `./portfolio`). Templates are in the skills' `references/`.
+- DNSE MCP (`https://mcp.dnse.com.vn/mcp`, EntradeX OAuth) is declared inline in `plugin.json` under `mcpServers`; there is no `.mcp.json`.
+- `hooks/hooks.json` blocks DNSE `strategy_create|save|rename|delete|activate|deactivate`. Keep it unless Hieu asks otherwise.
+- Never add personal data (holdings, account numbers, targets) to the plugin; it must stay shareable.
+- Validate with `claude plugin validate .` from the repo root (checks the marketplace and the plugin), and bump `version` in both `plugin.json` and `marketplace.json` when skills change.
 
 ## Zig 0.17 gotchas found so far
 

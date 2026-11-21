@@ -1,0 +1,18 @@
+{
+  "name": "entradex",
+  "owner": {
+    "name": "Hieu Tran"
+  },
+  "metadata": {
+    "description": "Read-only DNSE EntradeX tooling: the entradex CLI's companion Claude plugin."
+  },
+  "plugins": [
+    {
+      "name": "dnse-wealth",
+      "source": "./plugins/dnse-wealth",
+      "description": "Rule-based portfolio management for a DNSE EntradeX account: reviews, rebalancing, stock research, theses, sector cycles and market briefs, using DNSE MCP and the entradex CLI.",
+      "version": "0.1.0",
+      "category": "finance"
+    }
+  ]
+}

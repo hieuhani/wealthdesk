@@ -1,0 +1,81 @@
+# Investment Policy Statement (stock account) — template
+# The review checks the portfolio against these rules only. Fill in every TODO.
+# Defaults below are starting points to tune, not recommendations.
+
+meta:
+  version: 0.1
+  base_currency: VND
+  owner_decides: true            # the agent recommends, never executes
+  scope: stock_account_plus_funds
+
+context:                          # outside scope, read-only context
+  emergency_fund_vnd: TODO        # held in deposits
+  monthly_to_stock_account_vnd: TODO
+
+# % of the stock account, excluding legacy_concentration
+layers:
+  core_equity:                    # ETFs / broad equity funds
+    target: 60
+    band: 10
+  satellite_stocks:
+    target: 35
+    band: 10
+  cash:
+    target: 5
+    max: 15
+
+limits:
+  max_single_stock_pct: 10
+  max_sector_pct: 25              # counted including legacy_concentration
+  max_satellite_positions: 6
+  min_position_vnd: 15_000_000
+  margin_allowed: false
+  derivatives_allowed: false
+
+# A large position (e.g. employer shares / ESOP) handled by its own plan instead of the caps.
+legacy_concentration:
+  symbol: TODO                    # or delete this block
+  lots: {}
+  decision: PENDING               # contributions_only | sell_free_lots | sell_per_unlock | hold
+  end_target_pct: TODO
+  review: quarterly
+
+contributions:
+  routing: core_equity_first      # fill the most underweight layer; no selling by default
+
+position_sizing:
+  risk_per_satellite_pct: 1.0     # max_position = account * 1% / distance_to_review_level
+  lot_size: 100
+
+review_triggers:                  # force a thesis review, NOT an automatic sell
+  drawdown_from_cost_pct: 20
+  underperform_vnindex_pp: 10     # trailing 3 months
+  events: [earnings_miss, guidance_cut, leverage_spike, major_shareholder_selling, regulatory_action]
+
+cut_loss_policy:
+  - if: thesis kill criterion hit
+    then: exit regardless of price
+  - if: review level hit AND stock lags its sector peers
+    then: reduce or exit
+  - if: review level hit BUT sector/market fell as much
+    then: hold if thesis intact; re-check sector phase
+  - if: no thesis written within 30 days
+    then: flag for exit or move to core
+
+buy_more_policy:
+  satellites:
+    - thesis intact and confirmed by latest quarterly result
+    - position below target weight and max_position
+    - sector phase not late or contraction
+    - not under review
+  core:
+    - monthly contributions
+
+recommendation_policy:
+  default: do_nothing
+  max_actions_per_week: 3
+  each_action_must_cite: [rule, metric, current_value, threshold]
+
+financial_independence:
+  annual_spend_target_vnd: TODO
+  withdrawal_rate_pct: 3.5
