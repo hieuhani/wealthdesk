@@ -1,0 +1,67 @@
+---
+name: entradex
+description: Read a DNSE EntradeX brokerage account through the read-only `entradex` CLI — positions with cost basis, cash, account value history, P&L, orders, cash flows, dividends. Use for any question about the user's own EntradeX/DNSE portfolio or trades.
+---
+
+# EntradeX (read-only)
+
+The `entradex` CLI wraps the EntradeX web app's read-only endpoints. Every data command prints the API's JSON to stdout and messages to stderr. It cannot trade, and you must never try to make it trade.
+
+## Before the first call
+
+1. Run `entradex status`.
+   - Exit `0`: logged in; it shows the default account and how long the token lasts.
+   - Exit `2`: not logged in or expired. **Ask the user to run `entradex login` themselves** in their terminal. Never ask for, type, or handle their password, and never set `ENTRADEX_PASSWORD` yourself.
+2. If the user has several sub-accounts, `entradex accounts` lists them; pass `--account <id>` or use the default.
+
+Exit codes for every command: `0` ok · `1` usage/local error · `2` not logged in / session expired (stop and ask the user to log in) · `3` HTTP error (body on stderr).
+
+## Which command answers which question
+
+| The user asks… | Run | Read these fields |
+|---|---|---|
+| "What do I hold?", "what's my cost?", "am I up or down on X?" | `entradex deals` | `deals[]`: `symbol`, `accumulateQuantity` (held), `tradeQuantity` (sellable now), `breakEvenPrice` (cost incl. fees+tax), `costPrice`, `averageCostPrice`, `marketPrice`, `unrealizedProfit` |
+| "How much cash do I have?" | `entradex balance` | `totalCash`, `availableCash`, `withdrawableCash`, `netAssetValue`, `totalDebt`, `cashDividendReceiving` |
+| "Total account value / allocation" | `entradex assets` | `totalValue`, `accounts[].equity.portfolio[]` (qty × marketPrice), cash. **Ignore its `costPriceVM`** (it resets to the reference price; use `deals` for cost) |
+| "How has my account performed?", drawdown, returns | `entradex nav-history --days 365` | `data.<account>[]`: `time`, `netAssetValue`, `totalCash`, `stockValue`, `totalDebt` |
+| "P&L vs VN-Index" | `entradex pnl --type <t> --range <r>` | `data.pnl[]` (`txnDate`, `dailyPnl`, `totalProfitAmount`, `totalLossAmount`), `data.pnlVnIndex[]` |
+| "What did I buy/sell?", fees paid | `entradex orders --from YYYY-MM-DD [--symbol X] [--side NB\|NS]` | `data[]`: `transDate`, `symbol`, `side`, `fillQuantity`, `averagePrice`, `fillValue`, `dnseFee`, `exchangeFee`, `tax`, `orderStatus`; `total` |
+| "How much have I deposited?", contributions | `entradex cash --from YYYY-MM-DD` | `items[]`: `transactionDate`, `transactionCode`, `transactionDesc`, `creditAmount`, `debitAmount`; `beginBalance`, `endBalance` |
+| "Realized gains this year" | `entradex realized --from <Jan 1>` | `data[]`, `total` |
+| Closed positions | `entradex deal-history --from YYYY-MM-DD` | `data[]`, `total` |
+| Dividends / rights on my stocks | `entradex corporate-actions [--symbol X]` | `data[]`: `symbol`, `type`, `reportDate`, `actionDate`, `ratio`, `qty`, `amount`, `amountAfterTax`, `status` |
+| Upcoming market-wide events | `entradex market-events` | event list |
+| "Trứng vàng" balance | `entradex golden-egg` | per-account summary |
+| Who am I logged in as | `entradex me` | profile |
+
+Not sure which endpoint fits? `entradex endpoints --json` lists every command with its URL, parameters and response fields. `entradex url <command> [flags]` shows the exact request without sending it.
+
+## Working with the output
+
+- Save JSON to a file and compute with code (`jq`, Python). Don't do arithmetic on numbers in your head, and don't page large responses into the conversation.
+  ```sh
+  entradex deals > /tmp/deals.json
+  python3 - <<'EOF'
+  import json
+  d = json.load(open('/tmp/deals.json'))['deals']
+  for x in d:
+      q = x['accumulateQuantity']; be = x['breakEvenPrice']; px = x['marketPrice']
+      print(x['symbol'], q, x['tradeQuantity'], be, px, f"{(px/be-1)*100:.1f}%" if be else 'n/a')
+  EOF
+  ```
+- Prices and amounts are in **VND**. Unrealized % = `marketPrice / breakEvenPrice − 1`.
+- `breakEvenPrice` of `0` means the cost isn't recorded (common for ESOP or transferred-in shares). Say so; don't report it as +100%.
+- `tradeQuantity < accumulateQuantity` means shares are locked (ESOP, or T+ settlement: check `t0/t1/t2ReceivingQuantity`).
+- The same symbol can appear in several deals (lots); sum quantities and weight costs by quantity when reporting per-symbol totals.
+- Dates: `--from/--to` take `YYYY-MM-DD` (Vietnam local); `--days N` sets the window. Default windows: nav-history 180d, orders 90d, cash 90d, realized and deal-history 365d.
+- Pagination: `--page-size` (default 100) and `--page`. If `total` is larger than the rows returned, fetch more pages.
+- If an endpoint rejects a parameter format, retry once with `--param key=value` (e.g. `--param fromDate=01/11/2026`), then report what worked so the default can be fixed in `src/endpoints.zig`.
+- `pnl --type/--range` values are not confirmed; they mirror the web UI tabs (overview/stock/derivative; 1W, 1M, 3M, 6M, YTD, 1Y, 3Y, 5Y). If unsure, ask the user or try `nav-history` instead.
+
+## Rules
+
+- **Read-only.** Never construct requests to order, trading-token or OTP endpoints, and never use `raw` for anything except GET reads.
+- **Credentials stay with the user.** Never print, log or copy the token from `session.json`; never read that file unless debugging an auth problem the user asked about.
+- **Privacy.** Account numbers and custody codes are personal: redact them in anything shared or saved outside the user's own machine.
+- **These are undocumented internal APIs.** If a command returns 404 or an unexpected shape, say the endpoint may have changed rather than guessing values.
+- **Not advice.** Report numbers and rule checks; leave buy/sell decisions to the user.

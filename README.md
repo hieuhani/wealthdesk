@@ -1,0 +1,122 @@
+# entradex
+
+Read-only CLI for a DNSE **EntradeX** account, written in Zig 0.17.
+
+It talks to the same endpoints the EntradeX web app uses (reverse-engineered, undocumented), authenticated with your normal username/password. It **cannot place, modify or cancel orders**: the HTTP layer only knows how to POST the login form and send authenticated GETs. It also keeps the original HMAC client for DNSE's official OpenAPI (`entradex openapi accounts`).
+
+> These internal endpoints can change without notice. If a command starts returning 404 or a different shape, check the request in the web app's DevTools and update the row in `src/endpoints.zig`.
+
+## Build
+
+```sh
+zig build                                   # debug build → zig-out/bin/entradex
+zig build -Doptimize=ReleaseSafe            # release build
+zig build test                              # unit tests
+cp zig-out/bin/entradex ~/.local/bin/       # or anywhere on PATH
+```
+
+## Sign in
+
+```sh
+entradex login                                    # prompts; password typed with echo off
+entradex login --username 064Cxxxxxx              # prompts for the password only
+op read "op://Private/DNSE/password" | entradex login --username you@example.com --password-stdin
+```
+
+- Username can be your email, phone or custody code (`--username`, `ENTRADEX_USERNAME`, or prompt).
+- The password is read from `ENTRADEX_PASSWORD`, `--password-stdin` or a no-echo prompt. There is deliberately **no `--password` flag**, so it never lands in shell history.
+- The JWT (valid ~8h) and your default sub-account are saved to `~/.config/entradex/session.json` with mode `0600` (override the directory with `ENTRADEX_HOME` or `XDG_CONFIG_HOME`). The password is never stored.
+- The token is only for read-only calls. Trading needs a separate OTP token, which this tool never requests.
+
+```sh
+entradex status        # session file, default account, token expiry (no network)
+entradex use <account> # change the default sub-account
+entradex logout
+```
+
+## Commands
+
+| Command | What it returns | Default window |
+|---|---|---|
+| `me` | user profile | |
+| `accounts` | sub-accounts (`accounts[].id` is the account number) | |
+| `balance` | cash, available, withdrawable, NAV | |
+| `assets` | full asset snapshot (its `costPriceVM` is **not** the real cost) | |
+| `deals` | open positions with **real cost basis** (`breakEvenPrice`, incl. fees/tax), sellable vs locked quantity | |
+| `nav-history` | daily account value: `netAssetValue`, `totalCash`, `stockValue`, `totalDebt` | 180d |
+| `pnl` | daily P&L vs VN-Index (needs `--type`, `--range`) | |
+| `orders` | order history: fills, average price, fees, tax | 90d |
+| `deal-history` | closed deals | 365d |
+| `realized` | realized profit report | 365d |
+| `cash` | cash statement: deposits, withdrawals, dividends, fees | 90d |
+| `corporate-actions` | dividends/rights on your holdings | |
+| `golden-egg` | "Trứng vàng" fixed-income product | |
+| `market-events` | market-wide corporate action calendar | |
+
+```sh
+entradex deals --pretty
+entradex orders --symbol DSE --from 2026-01-01
+entradex nav-history --days 365
+entradex cash --to 2026-10-31 --days 31
+entradex corporate-actions --symbol MSN
+```
+
+Common flags: `--account`, `--from/--to` (YYYY-MM-DD), `--days`, `--page-size`, `--page`, `--pretty`, and `--param key=value` to override or add any query parameter (repeatable).
+
+Tools for exploring:
+
+```sh
+entradex endpoints            # every endpoint, its URL template and params
+entradex endpoints --json     # same, machine-readable (used by the agent skill)
+entradex url orders --days 7  # print the URL without calling it
+entradex raw '/deal-service/deals?accountNo={account}' --host api
+```
+
+Output is the API's JSON on stdout; messages go to stderr. Exit codes: `0` ok, `1` error, `2` not logged in / session expired, `3` HTTP error.
+
+## Things to verify on first run
+
+Parameter **names** were captured from the web app; some **value formats** were not:
+
+- Dates are sent as `YYYY-MM-DD`. If an endpoint wants another format, pass it explicitly, e.g. `--param fromDate=01/11/2026`.
+- `pnl --type/--range`: values mirror the web UI tabs (overview / stock / derivative; 1W…5Y) but the exact strings are unconfirmed. Read them from DevTools once and pass them with `--type`/`--range`.
+
+When you confirm a format, update the defaults in `src/endpoints.zig`.
+
+## Agent skill
+
+`skills/entradex/SKILL.md` teaches a coding agent (Claude Code, Codex, …) which command answers which question, what the fields mean, and the safety rules. For Claude Code, link it into a project or your user skills:
+
+```sh
+mkdir -p ~/.claude/skills && ln -s "$PWD/skills/entradex" ~/.claude/skills/entradex
+```
+
+## Testing without hitting DNSE
+
+`tests/mock_server.py` mocks the login and a few endpoints. `ENTRADEX_BASE_URL_OVERRIDE` redirects every host to it (the CLI prints a warning whenever it's set):
+
+```sh
+python3 tests/mock_server.py 8765 &
+export ENTRADEX_BASE_URL_OVERRIDE=http://127.0.0.1:8765 ENTRADEX_HOME=/tmp/edx
+echo demo | ./zig-out/bin/entradex login --username demo --password-stdin
+./zig-out/bin/entradex deals --pretty
+```
+
+## Official OpenAPI
+
+```sh
+ENTRADEX_API_KEY=... ENTRADEX_API_SECRET=... entradex openapi accounts
+```
+
+## Layout
+
+```
+src/main.zig        CLI parsing, commands, terminal I/O
+src/endpoints.zig   declarative endpoint table + URL builder (add endpoints here)
+src/http.zig        login POST + bearer GET (no other methods, no redirects)
+src/session.zig     session file (0600)
+src/util.zig        Vietnam-local dates, JWT expiry
+src/openapi.zig     official OpenAPI HMAC client
+skills/entradex/    agent skill
+tests/              mock server
+```

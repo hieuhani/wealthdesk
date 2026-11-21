@@ -1,0 +1,5 @@
+.zig-cache/
+zig-out/
+session.json
+*.env
+__pycache__/

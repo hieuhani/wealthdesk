@@ -1,0 +1,68 @@
+# CLAUDE.md — entradex
+
+Read-only CLI for a DNSE EntradeX brokerage account, in **Zig 0.17.1**. It wraps the EntradeX web app's internal (reverse-engineered, undocumented) endpoints using the normal username/password login, plus one call to DNSE's official HMAC-signed OpenAPI. Owner: Hieu. Used to feed a personal portfolio-monitoring workflow.
+
+## Commands
+
+```sh
+zig build                         # → zig-out/bin/entradex
+zig build test --summary all      # unit tests (endpoints, util, flag parsing)
+zig build -Doptimize=ReleaseSafe
+./zig-out/bin/entradex help
+```
+
+Exercise the real HTTP path without touching DNSE:
+
+```sh
+python3 tests/mock_server.py 8765 &
+export ENTRADEX_BASE_URL_OVERRIDE=http://127.0.0.1:8765 ENTRADEX_HOME=/tmp/edx
+echo demo | ./zig-out/bin/entradex login --username demo --password-stdin
+./zig-out/bin/entradex deals --pretty
+curl -s http://127.0.0.1:8765/__log      # requests the mock received (method, path, auth prefix)
+```
+
+## Layout
+
+| File | Role |
+|---|---|
+| `src/main.zig` | arg parsing, command dispatch, login/status/use/logout, `endpoints`/`url`/`raw`, terminal I/O |
+| `src/endpoints.zig` | **declarative endpoint table** + `buildUrl`. One row per data command |
+| `src/http.zig` | the only network code: `login()` (POST) and `get()` (bearer GET) |
+| `src/session.zig` | `~/.config/entradex/session.json` (0600): token, default account, created_at |
+| `src/util.zig` | Vietnam-local dates (fixed UTC+7), JWT `exp` decoding |
+| `src/openapi.zig` | official OpenAPI client (`entradex openapi accounts`) |
+| `skills/entradex/SKILL.md` | agent skill: question → command → fields, safety rules |
+| `tests/mock_server.py` | local mock of login + a few endpoints |
+
+## Hard rules
+
+- **Read-only, by construction.** `http.zig` exposes only `login` (POST to `/auth-service/login`) and `get`. Never add other methods, and never add order, `trading-token` or OTP endpoints. A unit test in `endpoints.zig` guards the table.
+- **No redirects** (`redirect_behavior = .not_allowed`) so the bearer token only reaches the chosen host.
+- **Never run `entradex login` with real credentials yourself,** and never ask for, echo or log the password or token. Hieu logs in himself. Read-only commands may run against his existing session only when he asks.
+- No `--password` flag (shell history). The password comes from a no-echo prompt, `--password-stdin` or `ENTRADEX_PASSWORD`.
+- Don't commit `session.json`, tokens, account numbers or custody codes (redact them in fixtures, docs and logs).
+- `ENTRADEX_BASE_URL_OVERRIDE` is a test hook; keep the stderr warning when it's set.
+
+## Adding an endpoint
+
+1. Add a row to `endpoints.all` in `src/endpoints.zig`: `command`, `host` (`api`/`api-ds`/`api-bo`), `path` (use `{account}` for path substitution), `params` with a `Source` (`account`, `from_date`, `to_date`, `page_size`, `page_index`, `literal`, or `flag = "<cli flag>"`), `default_days`, `summary`, `returns`.
+2. If it introduces a new optional flag, add the name to `named_flags` in `main.zig`.
+3. Add a `buildUrl` test, update the README command table and `skills/entradex/SKILL.md`.
+
+Endpoint inventory with response fields: see the Wealth Management project doc `portfolio/entradex-api-notes.md` (or `entradex endpoints --json`).
+
+## Zig 0.17 gotchas found so far
+
+- `main(init: std.process.Init)`: use `init.arena`, `init.gpa`, `init.io`, `init.environ_map`, `init.minimal.args.toSlice(arena)`.
+- **`std.http.Client.fetch` accepts `privileged_headers` but never writes them.** Send auth via `.headers = .{ .authorization = .{ .override = "Bearer …" } }`.
+- File I/O goes through `std.Io.Dir.cwd()` with an `io` argument; permissions use `.fromMode(0o600)`, and `createFile` only applies them to new files (we also call `setPermissions`).
+- Signed ints with width/fill formatting print a `+` sign (`{d:0>2}` on `i64` gave "+59"); cast to unsigned first.
+- stdin line: `Io.File.stdin().reader(io, &buf)` then `.interface.takeDelimiter('\n')`; echo off via `std.posix.tcgetattr/tcsetattr` with `lflag.ECHO = false`.
+
+## Open items
+
+1. **First real run:** `entradex login`, `deals --pretty`, `nav-history`, `orders`, `cash`. Confirm the `deals` list key (`deals` per DNSE v1 docs) and the `accounts[].id` shape used by `firstAccount()`.
+2. **Date format:** sent as `YYYY-MM-DD`, unverified for the internal endpoints. If rejected, find the working format with `--param fromDate=…`, then fix the defaults in `endpoints.zig`.
+3. **`pnl --type/--range` values** are unknown (they mirror the web UI tabs). Read them in DevTools once and set sensible defaults.
+4. **Daily snapshot job** for the home server: after the close, run `deals`, `nav-history`, `cash`, `corporate-actions`, strip account numbers, and write a snapshot that the weekly portfolio review reads. Probably a `snapshot` command that writes one JSON bundle.
+5. Optional: `--format table` for `deals`, and pagination helpers (`--all`) for `orders`/`cash`.
