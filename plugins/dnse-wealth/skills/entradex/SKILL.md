@@ -7,9 +7,11 @@ description: Read a DNSE EntradeX brokerage account through the read-only `entra
 
 The `entradex` CLI wraps the EntradeX web app's read-only endpoints. Every data command prints the API's JSON to stdout and messages to stderr. It cannot trade, and you must never try to make it trade.
 
+**Claude Code only.** The CLI is a local binary that uses the session saved on the user's machine. It's unavailable in the Claude app (claude.ai web, desktop chat, mobile) and in cloud sessions. There, don't attempt shell commands; use the fallback in step 0 and briefly tell the user that live account data needs Claude Code.
+
 ## Before the first call
 
-0. Run `command -v entradex`. If it isn't found (Claude app, cloud session, another machine), live account data isn't available here: use the user's `portfolio/holdings.md` snapshot (see the portfolio-review skill for where it lives), state its date, and take current prices from DNSE MCP `price_get_history`. Don't try to install or build the CLI unless the user asks.
+0. Run `command -v entradex` (when you have a shell). If you have no shell or it isn't found (Claude app, cloud session, another machine), live account data isn't available here: use the user's `portfolio/holdings.md` snapshot (see the portfolio-review skill for where it lives), state its date, and take current prices from DNSE MCP `price_get_history`. Don't try to install or build the CLI unless the user asks.
 1. Run `entradex status`.
    - Exit `0`: logged in; it shows the default account and how long the token lasts.
    - Exit `2`: not logged in or expired. **Ask the user to run `entradex login` themselves** in their terminal. Never ask for, type, or handle their password, and never set `ENTRADEX_PASSWORD` yourself.

@@ -55,6 +55,7 @@ Endpoint inventory with response fields: see the Wealth Management project doc `
 
 ## Plugin (plugins/dnse-wealth)
 
+- Runs in both Claude Code and the Claude app, but the `entradex` CLI is **Claude Code only** (local binary + local session). Every skill must keep working without it (fall back to `holdings.md` + DNSE MCP prices). Keep the "Where it runs" table in `plugins/dnse-wealth/README.md` in sync.
 - Skills: `entradex`, `portfolio-review`, `rebalance-plan`, `stock-research`, `thesis`, `sector-cycle`, `market-brief`. User rules live outside the plugin in `portfolio/ips.yaml`, `theses.yaml`, `holdings.md` (claude.ai Project docs, `$DNSE_WEALTH_HOME`, or `./portfolio`). Templates are in the skills' `references/`.
 - DNSE MCP (`https://mcp.dnse.com.vn/mcp`, EntradeX OAuth) is declared inline in `plugin.json` under `mcpServers`; there is no `.mcp.json`.
 - `hooks/hooks.json` blocks DNSE `strategy_create|save|rename|delete|activate|deactivate`. Keep it unless Hieu asks otherwise.

@@ -8,6 +8,30 @@ Rule-based portfolio management for a DNSE EntradeX account. It combines:
 
 Nothing in this plugin places orders.
 
+## Where it runs
+
+The plugin installs in both **Claude Code** and the **Claude app** (claude.ai on the web, desktop or mobile). The **`entradex` CLI works only in Claude Code on your own machine.** It is a local binary that reads the session file `entradex login` saved, and only Claude Code can run shell commands there.
+
+| | Claude Code (terminal, IDE, or the Code tab in the desktop app) | Claude app (claude.ai chat, desktop chat, mobile) |
+|---|---|---|
+| Skills | Yes | Yes |
+| DNSE MCP market data | Yes (OAuth on first use) | Yes (add it as a connector) |
+| `entradex` CLI: live positions, real cost basis, cash, NAV history, orders, fees | Yes, after you build it and run `entradex login` | **No.** There is no shell on your machine |
+| Holdings come from | `entradex deals` / `balance` (live) | your `holdings.md` snapshot + DNSE prices |
+| Portfolio rules (`ips.yaml`, …) | `$DNSE_WEALTH_HOME` or `./portfolio` | claude.ai Project docs |
+| Strategy guard hook | Enforced | Not run (hooks are a Claude Code feature); see [Safety](#safety) |
+
+Claude Code on the web and other cloud sessions run on a remote machine that has neither the binary nor your session, so they work like the Claude app column.
+
+**What you lose without the CLI:**
+
+- Real cost basis (`breakEvenPrice`, incl. fees and tax) and sellable vs locked quantity. You get these only if you write them in `holdings.md`.
+- Cash balance, account value history and drawdown.
+- Order history, fees paid and the stock-picking scorecard (`efficiency`) in monthly reviews.
+- Dividends and rights on your own holdings, and the trading calendar (T+2 date, dividend tax rate).
+
+Every skill still works and falls back to `holdings.md`. Each answer states the snapshot's date. A simple routine: refresh `holdings.md` from Claude Code ("update my holdings.md from entradex") and keep the copy in your claude.ai Project up to date.
+
 ## Skills
 
 | Skill | Use it for |
@@ -18,7 +42,7 @@ Nothing in this plugin places orders.
 | `thesis` | Write or review a stock's reason-to-own, kill criteria and review level |
 | `sector-cycle` | Monthly sector scorecard (driver, earnings, valuation, relative strength → phase) |
 | `market-brief` | Market backdrop: trend, breadth, liquidity/leverage, valuation, flows, macro |
-| `entradex` | Live account data through the `entradex` CLI |
+| `entradex` | Live account data through the `entradex` CLI (**Claude Code only**) |
 
 Try: "review my portfolio", "where should this month's 40M go", "research HSG", "is my DBC thesis broken", "monthly sector scorecard", "how's the market".
 
@@ -31,7 +55,7 @@ Try: "review my portfolio", "where should this month's 40M go", "research HSG", 
    ```
    In the Claude app, install the packaged `.plugin` file instead.
 2. **Connect DNSE MCP**: on first use you'll be sent to the EntradeX sign-in page to approve access. Reconnect the same way when the session expires. In the Claude app you can also add it under Settings → Connectors with the URL above.
-3. **Optional, for live account data (Claude Code / desktop with a shell):** from the repo root run `zig build -Doptimize=ReleaseSafe --prefix ~/.local` so `entradex` is on your `PATH`, then run `entradex login` yourself. Without it, the skills fall back to your `holdings.md` snapshot plus DNSE prices.
+3. **Optional, Claude Code only, for live account data:** from the repo root run `zig build -Doptimize=ReleaseSafe --prefix ~/.local` so `entradex` is on your `PATH`, then run `entradex login` yourself. Skip this step in the Claude app. The skills then use your `holdings.md` snapshot plus DNSE prices (see [Where it runs](#where-it-runs)).
 4. **Your rules:** the skills look for a `portfolio/` folder with `ips.yaml`, `theses.yaml` and `holdings.md`:
    - in a claude.ai Project's docs, or
    - in `$DNSE_WEALTH_HOME`, or
@@ -44,7 +68,7 @@ Try: "review my portfolio", "where should this month's 40M go", "research HSG", 
 | Variable | Purpose |
 |---|---|
 | `DNSE_WEALTH_HOME` | Optional folder holding `ips.yaml`, `theses.yaml`, `holdings.md` |
-| `ENTRADEX_HOME` | Optional; where the `entradex` CLI keeps its session |
+| `ENTRADEX_HOME` | Optional; where the `entradex` CLI keeps its session (Claude Code only) |
 
 No API keys are needed: DNSE MCP uses OAuth, and the CLI uses your own login.
 

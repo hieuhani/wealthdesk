@@ -117,7 +117,7 @@ This repo is also a plugin marketplace, so in Claude Code:
 /plugin install dnse-wealth@entradex
 ```
 
-Put the CLI on your PATH (`zig build -Doptimize=ReleaseSafe --prefix ~/.local`) and run `entradex login` yourself; without it the plugin falls back to market data plus your `portfolio/holdings.md` snapshot. See `plugins/dnse-wealth/README.md` for setup, the DNSE sign-in and the strategy guard.
+The plugin also runs in the Claude app (claude.ai web, desktop or mobile), but **this CLI only works in Claude Code on your own machine**, because only Claude Code can run local commands. In Claude Code, put the CLI on your PATH (`zig build -Doptimize=ReleaseSafe --prefix ~/.local`) and run `entradex login` yourself. In the Claude app, or wherever the CLI isn't installed, the plugin uses DNSE market data plus your `portfolio/holdings.md` snapshot. See `plugins/dnse-wealth/README.md` for setup, the DNSE sign-in and the strategy guard.
 
 ## Testing without hitting DNSE
 

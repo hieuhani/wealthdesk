@@ -11,7 +11,7 @@
       "name": "dnse-wealth",
       "source": "./plugins/dnse-wealth",
       "description": "Rule-based portfolio management for a DNSE EntradeX account: reviews, rebalancing, stock research, theses, sector cycles and market briefs, using DNSE MCP and the entradex CLI.",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "category": "finance"
     }
   ]
