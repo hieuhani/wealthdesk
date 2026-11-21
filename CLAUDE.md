@@ -45,7 +45,7 @@ curl -s http://127.0.0.1:8765/__log      # requests the mock received (method, p
 
 ## Adding an endpoint
 
-1. Add a row to `endpoints.all` in `src/endpoints.zig`: `command`, `host` (`api`/`api-ds`/`api-bo`), `path` (use `{account}` for path substitution), `params` with a `Source` (`account`, `from_date`, `to_date`, `page_size`, `page_index`, `literal`, or `flag = "<cli flag>"`), `default_days`, `summary`, `returns`.
+1. Add a row to `endpoints.all` in `src/endpoints.zig`: `command`, `host` (`api`/`api-ds`/`api-bo`), `path` (use `{account}` / `{custody}` for path substitution), `params` with a `Source` (`account`, `custody`, `from_date`, `to_date`, `page_size`, `page_index`, `literal`, or `flag = "<cli flag>"`), `default_days`, `summary`, `returns`. Set `derivative = true` when the account is the derivative sub-account (it then never falls back to the stock default).
 2. If it introduces a new optional flag, add the name to `named_flags` in `main.zig`.
 3. Add a `buildUrl` test, update the README command table and `skills/entradex/SKILL.md`.
 

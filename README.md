@@ -52,6 +52,27 @@ entradex logout
 | `corporate-actions` | dividends/rights on your holdings | |
 | `golden-egg` | "Trứng vàng" fixed-income product | |
 | `market-events` | market-wide corporate action calendar | |
+| `calendar` | trading calendar: current/next trading day, T+2 date, dividend tax rate | |
+| `efficiency` | scorecard per period (week…5Y): return, ranking, win rate, biggest win/loss, most-traded symbol | |
+| `weekly-pnl` | weekly P&L split by stocks / Trứng vàng / derivatives | |
+| `fees` | lifetime fees, turnover, order count (uses your custody code) | |
+| `golden-egg-history` | daily Trứng vàng balance and interest | 180d |
+| `golden-egg-terms` | rates of the Trứng vàng products you hold | |
+| `golden-egg-catalog` | Trứng vàng terms currently offered | |
+
+**Derivatives.** These commands use your *derivative* sub-account and never fall back to the stock default. Set it once with `entradex use --derivative <account>`, or pass `--account` / `ENTRADEX_DERIVATIVE_ACCOUNT`.
+
+| Command | What it returns | Default window |
+|---|---|---|
+| `derivative-deals` | open positions | |
+| `derivative-orders` | order history with fee totals | 90d |
+| `derivative-deal-history` | closed deals, `totalPnl` | 365d |
+| `derivative-payments` | daily settlement: net P&L, tax/fees, collateral fee | 30d |
+| `derivative-history` | daily account value | 180d |
+| `derivative-cash` | cash account | |
+| `derivative-loan-packages` | margin rates and fee schedules | |
+| `derivative-report` | margin cash ledger (uses custody code) | 30d |
+| `efficiency-derivative` | derivatives scorecard per period | |
 
 ```sh
 entradex deals --pretty
@@ -61,7 +82,7 @@ entradex cash --to 2026-10-31 --days 31
 entradex corporate-actions --symbol MSN
 ```
 
-Common flags: `--account`, `--from/--to` (YYYY-MM-DD), `--days`, `--page-size`, `--page`, `--pretty`, and `--param key=value` to override or add any query parameter (repeatable).
+Common flags: `--account`, `--custody` (custody code; otherwise `ENTRADEX_CUSTODY_CODE`, the session, or looked up once from `me` and cached), `--from/--to` (YYYY-MM-DD), `--days`, `--page-size`, `--page`, `--pretty`, and `--param key=value` to override or add any query parameter (repeatable).
 
 Tools for exploring:
 
@@ -79,6 +100,8 @@ Output is the API's JSON on stdout; messages go to stderr. Exit codes: `0` ok, `
 Parameter **names** were captured from the web app; some **value formats** were not:
 
 - Dates are sent as `YYYY-MM-DD`. If an endpoint wants another format, pass it explicitly, e.g. `--param fromDate=01/11/2026`.
+- `fees` is assumed to be on the `api` host (`/trade-analytics/fee-statistics/{custody}`); if it 404s, try `entradex raw '/trade-analytics-api/…' --host api-ds`.
+- `efficiency`, `weekly-pnl` and `efficiency-derivative` send `txnDate` = `--to` (default today).
 - `pnl --type/--range`: values mirror the web UI tabs (overview / stock / derivative; 1W…5Y) but the exact strings are unconfirmed. Read them from DevTools once and pass them with `--type`/`--range`.
 
 When you confirm a format, update the defaults in `src/endpoints.zig`.

@@ -32,6 +32,12 @@ Exit codes for every command: `0` ok · `1` usage/local error · `2` not logged 
 | Dividends / rights on my stocks | `entradex corporate-actions [--symbol X]` | `data[]`: `symbol`, `type`, `reportDate`, `actionDate`, `ratio`, `qty`, `amount`, `amountAfterTax`, `status` |
 | Upcoming market-wide events | `entradex market-events` | event list |
 | "Trứng vàng" balance | `entradex golden-egg` | per-account summary |
+| "Am I a good stock picker?", win rate, overtrading | `entradex efficiency` | per period (`week`, `month`, `month3`, `month6`, `ytd`, `year`, `year3`, `year5`): `hieuSuatDauTu.hieuSuatChuKy` (period return), `.ranking`; `interestAndLoss.winRate`, `interestNumber`/`lossNumber`/`drawNumber`, `maxInterestAmount/Rate`, `maxLossAmount/Rate`, `sumNetProfitAmount`; `dealHistory.maxCntName` (most traded), `symbolMaxProfitName`, `minProfitName`, `sectorMaxProfitName` |
+| "How did this week go?" | `entradex weekly-pnl` | P&L split by stocks / Trứng vàng / derivatives |
+| "How much have I paid in fees?" | `entradex fees` | `totalFeeAmount`, `totalExeAmount` (turnover), `totalOrderCount`, `comparedFeeRate` |
+| Trứng vàng history / yield | `entradex golden-egg-history`, `golden-egg-terms`, `golden-egg-catalog` | `date`, `totalAmount`, `totalInterest`; `savingsProduct.nominalAnnualInterestRate`; `bestNominalInterestRate` |
+| "Is tomorrow a trading day?", settlement date, dividend tax | `entradex calendar` | `currentTradingDate`, `nextTradingDate`, `t2`, `dividendTaxRate` |
+| Derivatives: positions, orders, closed deals, daily settlement, value history, cash, margin rates, ledger, scorecard | `derivative-deals`, `derivative-orders`, `derivative-deal-history`, `derivative-payments`, `derivative-history`, `derivative-cash`, `derivative-loan-packages`, `derivative-report`, `efficiency-derivative` | Needs the derivative account. If the command says none is set, ask the user which account from `entradex accounts` is the derivative one (they can run `entradex use --derivative <account>`) |
 | Who am I logged in as | `entradex me` | profile |
 
 Not sure which endpoint fits? `entradex endpoints --json` lists every command with its URL, parameters and response fields. `entradex url <command> [flags]` shows the exact request without sending it.
@@ -56,6 +62,8 @@ Not sure which endpoint fits? `entradex endpoints --json` lists every command wi
 - Dates: `--from/--to` take `YYYY-MM-DD` (Vietnam local); `--days N` sets the window. Default windows: nav-history 180d, orders 90d, cash 90d, realized and deal-history 365d.
 - Pagination: `--page-size` (default 100) and `--page`. If `total` is larger than the rows returned, fetch more pages.
 - If an endpoint rejects a parameter format, retry once with `--param key=value` (e.g. `--param fromDate=01/11/2026`), then report what worked so the default can be fixed in `src/endpoints.zig`.
+- **Data gaps in history.** `nav-history` (and the web chart) can have days where stock value is missing, e.g. a day with only the Trứng vàng part. Before computing returns or drawdown, flag days where `netAssetValue` or `stockValue` drops sharply and recovers the next day, or is 0/missing. Skip or forward-fill them and say so; never report them as a real crash.
+- The full account value is the sum of the stock account (`nav-history`), Trứng vàng (`golden-egg-history`) and derivatives (`derivative-history`).
 - `pnl --type/--range` values are not confirmed; they mirror the web UI tabs (overview/stock/derivative; 1W, 1M, 3M, 6M, YTD, 1Y, 3Y, 5Y). If unsure, ask the user or try `nav-history` instead.
 
 ## Rules

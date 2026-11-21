@@ -31,6 +31,7 @@ const usage =
     \\  logout             Delete the saved session
     \\  status             Show session file, default account and token expiry (no network)
     \\  use <account>      Set the default sub-account
+    \\  use --derivative <account>   Set the default derivative sub-account
     \\
     \\DATA (read-only GET; JSON to stdout)
     \\  me                 User profile
@@ -47,17 +48,39 @@ const usage =
     \\  corporate-actions  Dividends/rights for holdings (--symbol --types --status)
     \\  golden-egg         "Trứng vàng" product summary
     \\  market-events      Market-wide corporate action calendar
+    \\  calendar           Trading days, T+2 date, dividend tax rate
+    \\
+    \\ANALYTICS
+    \\  efficiency         Scorecard per period: return, ranking, win rate, best/worst picks
+    \\  weekly-pnl         Weekly P&L split by stocks / Trứng vàng / derivatives
+    \\  fees               Lifetime fees and turnover   (uses custody code)
+    \\  golden-egg-history Daily Trứng vàng balance     (default 180d)
+    \\  golden-egg-terms   Rates of the Trứng vàng products you hold
+    \\  golden-egg-catalog Trứng vàng terms on offer
+    \\
+    \\DERIVATIVES (--account <derivative acct>, ENTRADEX_DERIVATIVE_ACCOUNT, or `use --derivative`)
+    \\  derivative-deals         Open positions
+    \\  derivative-orders        Order history          (default 90d; --symbol --status)
+    \\  derivative-deal-history  Closed deals           (default 365d; --symbol --status)
+    \\  derivative-payments      Daily settlement       (default 30d)
+    \\  derivative-history       Daily account value    (default 180d)
+    \\  derivative-cash          Cash account
+    \\  derivative-loan-packages Margin rates and fees
+    \\  derivative-report        Margin cash ledger     (default 30d; uses custody code)
+    \\  efficiency-derivative    Derivatives scorecard per period
     \\
     \\TOOLS
     \\  endpoints [--json] List every endpoint (URL template, params, response fields)
     \\  url <command>      Print the URL a command would call, without calling it
     \\  raw <path>         GET any path, e.g. raw /deal-service/deals?accountNo={account}
+    \\                     ({custody} is substituted too)
     \\                     --host api|api-ds|api-bo (default api)
     \\  openapi accounts   Official OpenAPI (HMAC) — needs ENTRADEX_API_KEY/SECRET
     \\  version
     \\
     \\COMMON FLAGS
     \\  --account <no>     Sub-account (else ENTRADEX_ACCOUNT, else session default)
+    \\  --custody <code>   Custody code (else ENTRADEX_CUSTODY_CODE, else session, else from `me`)
     \\  --from YYYY-MM-DD  Start date (default: today minus the command's window)
     \\  --to YYYY-MM-DD    End date (default: today, Asia/Ho_Chi_Minh)
     \\  --days <n>         Window size instead of --from
@@ -71,6 +94,8 @@ const usage =
 
 const Flags = struct {
     account: ?[]const u8 = null,
+    custody: ?[]const u8 = null,
+    derivative: bool = false,
     from: ?[]const u8 = null,
     to: ?[]const u8 = null,
     days: ?u32 = null,
@@ -151,6 +176,10 @@ fn parseFlags(arena: std.mem.Allocator, args: []const [:0]const u8) !Flags {
             f.json = true;
             continue;
         }
+        if (eql(name, "derivative")) {
+            f.derivative = true;
+            continue;
+        }
         if (eql(name, "password-stdin")) {
             f.password_stdin = true;
             continue;
@@ -164,6 +193,8 @@ fn parseFlags(arena: std.mem.Allocator, args: []const [:0]const u8) !Flags {
 
         if (eql(name, "account")) {
             f.account = v;
+        } else if (eql(name, "custody")) {
+            f.custody = v;
         } else if (eql(name, "from")) {
             if (!util.isIsoDate(v)) return error.FromMustBeYYYYMMDD;
             f.from = v;
@@ -231,6 +262,8 @@ fn cmdLogin(ctx: *Ctx) !void {
     var s: session.Session = .{
         .token = token,
         .account = if (previous) |p| p.account else null,
+        .derivative_account = if (previous) |p| p.derivative_account else null,
+        .custody_code = if (previous) |p| p.custody_code else null,
         .created_at = util.nowUnix(ctx.io),
     };
 
@@ -256,6 +289,7 @@ fn cmdStatus(ctx: *Ctx) !void {
     };
     std.debug.print("Session: {s}/{s}\n", .{ dir, session.file_name });
     std.debug.print("Default account: {s}\n", .{s.account orelse "(none)"});
+    if (s.derivative_account) |d| std.debug.print("Derivative account: {s}\n", .{d});
     if (util.jwtExp(ctx.arena, s.token)) |exp| {
         printExpiry(ctx, exp);
         if (exp <= util.nowUnix(ctx.io)) std.process.exit(2);
@@ -265,12 +299,13 @@ fn cmdStatus(ctx: *Ctx) !void {
 }
 
 fn cmdUse(ctx: *Ctx) !void {
-    if (ctx.flags.positional.items.len != 1) fail("usage: entradex use <account>", .{});
+    if (ctx.flags.positional.items.len != 1) fail("usage: entradex use [--derivative] <account>", .{});
     const dir = try session.configDir(ctx.arena, ctx.env);
     var s = (try session.load(ctx.arena, ctx.io, dir)) orelse fail("not logged in; run `entradex login` first", .{});
-    s.account = ctx.flags.positional.items[0];
+    const acct = ctx.flags.positional.items[0];
+    if (ctx.flags.derivative) s.derivative_account = acct else s.account = acct;
     try session.save(ctx.arena, ctx.io, dir, s);
-    std.debug.print("Default account set to {s}\n", .{s.account.?});
+    std.debug.print("Default {s}account set to {s}\n", .{ if (ctx.flags.derivative) "derivative " else "", acct });
 }
 
 fn printExpiry(ctx: *Ctx, exp: i64) void {
@@ -301,10 +336,13 @@ fn cmdUrl(ctx: *Ctx) !void {
     // Use the session's account if available, else a placeholder; never hits the network.
     const dir = try session.configDir(ctx.arena, ctx.env);
     const s = session.load(ctx.arena, ctx.io, dir) catch null;
-    const account = ctx.flags.account orelse ctx.env.get("ENTRADEX_ACCOUNT") orelse
-        (if (s) |x| x.account else null) orelse "{account}";
-    const built = try endpoints.buildUrl(ctx.arena, e, try inputs(ctx, e, account));
-    const url = try std.mem.replaceOwned(u8, ctx.arena, built, "%7Baccount%7D", "{account}");
+    const account = (if (e.derivative) offlineDerivativeAccount(ctx, s) else offlineAccount(ctx, s)) orelse "{account}";
+    var in = try inputs(ctx, e, account);
+    in.custody = ctx.flags.custody orelse ctx.env.get("ENTRADEX_CUSTODY_CODE") orelse
+        (if (s) |x| x.custody_code else null) orelse "{custody}";
+    const built = try endpoints.buildUrl(ctx.arena, e, in);
+    const url1 = try std.mem.replaceOwned(u8, ctx.arena, built, "%7Baccount%7D", "{account}");
+    const url = try std.mem.replaceOwned(u8, ctx.arena, url1, "%7Bcustody%7D", "{custody}");
     try writeOut(ctx.io, try std.fmt.allocPrint(ctx.arena, "GET {s}\n", .{url}));
 }
 
@@ -320,6 +358,10 @@ fn cmdRaw(ctx: *Ctx) !void {
     if (std.mem.indexOf(u8, path, "{account}") != null) {
         const acct = try resolveAccount(ctx, &client, &auth);
         path = try std.mem.replaceOwned(u8, ctx.arena, path, "{account}", acct);
+    }
+    if (std.mem.indexOf(u8, path, "{custody}") != null) {
+        const code = try resolveCustody(ctx, &client, &auth);
+        path = try std.mem.replaceOwned(u8, ctx.arena, path, "{custody}", code);
     }
     const url = try std.fmt.allocPrint(ctx.arena, "{s}{s}", .{ baseOverride(ctx) orelse ctx.flags.host.baseUrl(), path });
     try fetchAndPrint(ctx, &client, auth.session.token, url);
@@ -377,6 +419,7 @@ fn cmdEndpoints(ctx: *Ctx) !void {
 fn describeSource(arena: std.mem.Allocator, s: endpoints.Source) ![]const u8 {
     return switch (s) {
         .account => "account",
+        .custody => "custody code",
         .from_date => "--from",
         .to_date => "--to",
         .page_size => "--page-size",
@@ -432,10 +475,59 @@ fn resolveAccount(ctx: *Ctx, client: *http.Client, auth: *Auth) ![]const u8 {
     return a;
 }
 
+/// Derivative account: never falls back to the stock default or ENTRADEX_ACCOUNT,
+/// so a derivative command can't silently query the stock account.
+fn resolveDerivativeAccount(ctx: *Ctx, auth: *Auth) []const u8 {
+    return offlineDerivativeAccount(ctx, auth.session) orelse
+        fail("this is a derivative command: pass --account <derivative account>, set ENTRADEX_DERIVATIVE_ACCOUNT, " ++
+            "or run `entradex use --derivative <account>` (see `entradex accounts`)", .{});
+}
+
+fn offlineAccount(ctx: *Ctx, s: ?session.Session) ?[]const u8 {
+    return ctx.flags.account orelse ctx.env.get("ENTRADEX_ACCOUNT") orelse (if (s) |x| x.account else null);
+}
+
+fn offlineDerivativeAccount(ctx: *Ctx, s: ?session.Session) ?[]const u8 {
+    return ctx.flags.account orelse ctx.env.get("ENTRADEX_DERIVATIVE_ACCOUNT") orelse
+        (if (s) |x| x.derivative_account else null);
+}
+
+fn resolveCustody(ctx: *Ctx, client: *http.Client, auth: *Auth) ![]const u8 {
+    if (ctx.flags.custody) |c| return c;
+    if (ctx.env.get("ENTRADEX_CUSTODY_CODE")) |c| return c;
+    if (auth.session.custody_code) |c| return c;
+    // Look it up once from the profile and remember it.
+    const c = custodyFromMe(ctx, client, auth.session.token) catch |err|
+        fail("custody code lookup via `me` failed ({t}); pass --custody", .{err});
+    auth.session.custody_code = c;
+    session.save(ctx.arena, ctx.io, auth.dir, auth.session) catch {};
+    return c;
+}
+
+fn custodyFromMe(ctx: *Ctx, client: *http.Client, token: []const u8) ![]const u8 {
+    const e = endpoints.find("me").?;
+    const url = try endpoints.buildUrl(ctx.arena, e, .{ .base_override = baseOverride(ctx) });
+    const r = try client.get(url, token);
+    if (!r.ok()) return error.MeRequestFailed;
+    const parsed = try std.json.parseFromSliceLeaky(std.json.Value, ctx.arena, r.body, .{});
+    if (parsed != .object) return error.UnexpectedShape;
+    const v = parsed.object.get("custodyCode") orelse return error.NoCustodyCode;
+    if (v != .string or v.string.len == 0) return error.NoCustodyCode;
+    return ctx.arena.dupe(u8, v.string);
+}
+
 fn urlFor(ctx: *Ctx, client: *http.Client, auth: *Auth, e: *const endpoints.Endpoint) ![]const u8 {
-    const account: ?[]const u8 = if (e.needsAccount()) try resolveAccount(ctx, client, auth) else null;
-    return endpoints.buildUrl(ctx.arena, e, try inputs(ctx, e, account)) catch |err| switch (err) {
+    const account: ?[]const u8 = if (!e.needsAccount())
+        null
+    else if (e.derivative)
+        resolveDerivativeAccount(ctx, auth)
+    else
+        try resolveAccount(ctx, client, auth);
+    var in = try inputs(ctx, e, account);
+    if (e.needsCustody()) in.custody = try resolveCustody(ctx, client, auth);
+    return endpoints.buildUrl(ctx.arena, e, in) catch |err| switch (err) {
         error.MissingAccount => fail("this command needs an account; pass --account", .{}),
+        error.MissingCustodyCode => fail("this command needs a custody code; pass --custody", .{}),
         else => |x| return x,
     };
 }
@@ -587,6 +679,9 @@ test "parseFlags handles values, overrides and rejects --password" {
     try std.testing.expectEqualStrings("x", f.positional.items[0]);
     try std.testing.expectError(error.UsePasswordStdinOrPromptNotAFlag, parseFlags(a, &.{ "--password", "x" }));
     try std.testing.expectError(error.FromMustBeYYYYMMDD, parseFlags(a, &.{ "--from", "20/11/2026" }));
+    const g = try parseFlags(a, &.{ "--derivative", "0002", "--custody", "064C000000" });
+    try std.testing.expect(g.derivative);
+    try std.testing.expectEqualStrings("064C000000", g.custody.?);
 }
 
 test "isoToUnixNoon" {

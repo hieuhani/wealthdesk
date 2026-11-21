@@ -59,6 +59,17 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {"totalCash": 11626377, "account": u.path.rsplit("/", 1)[1]})
         if u.path == "/asset-service/customer-asset-history":
             return self._send(200, {"echo": {k: v[0] for k, v in q.items()}})
+        if u.path == "/user-service/api/me":
+            return self._send(200, {"name": "Demo", "custodyCode": "064C000000"})
+        if u.path.startswith("/trade-analytics/fee-statistics/"):
+            return self._send(200, {"custodyCode": u.path.rsplit("/", 1)[1], "totalFeeAmount": 1234567})
+        if u.path in (
+            "/trade-analytics-api/api/v1/trade-analytics/efficiency-statistics-stock",
+            "/deal-service/system-config",
+            "/derivative-core/deals",
+            "/derivative-report-service/report",
+        ):
+            return self._send(200, {"path": u.path, "echo": {k: v[0] for k, v in q.items()}})
         return self._send(404, {"message": "not found", "path": u.path})
 
 

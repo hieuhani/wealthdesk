@@ -16,6 +16,10 @@ pub const Session = struct {
     token: []const u8,
     /// Default sub-account number, picked at login (first account) or set with `entradex use`.
     account: ?[]const u8 = null,
+    /// Default derivative sub-account (`entradex use --derivative <account>`).
+    derivative_account: ?[]const u8 = null,
+    /// Custody code, cached from `me` the first time a command needs it.
+    custody_code: ?[]const u8 = null,
     /// Unix seconds when the token was obtained.
     created_at: i64 = 0,
 };
