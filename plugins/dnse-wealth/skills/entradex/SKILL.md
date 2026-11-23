@@ -64,7 +64,7 @@ Not sure which endpoint fits? `entradex endpoints --json` lists every command wi
 - The same symbol can appear in several deals (lots); sum quantities and weight costs by quantity when reporting per-symbol totals.
 - Dates: `--from/--to` take `YYYY-MM-DD` (Vietnam local); `--days N` sets the window. Default windows: nav-history 180d, orders 90d, cash 90d, realized and deal-history 365d.
 - Pagination: `--page-size` (default 100) and `--page`. If `total` is larger than the rows returned, fetch more pages.
-- If an endpoint rejects a parameter format, retry once with `--param key=value` (e.g. `--param fromDate=01/11/2026`), then report what worked so the default can be fixed in `src/endpoints.zig`.
+- If an endpoint rejects a parameter format, retry once with `--param key=value` (e.g. `--param fromDate=01/11/2026`), then report what worked so the default can be fixed in `src/entradex/endpoints.zig`.
 - **Data gaps in history.** `nav-history` (and the web chart) can have days where stock value is missing, e.g. a day with only the Trứng vàng part. Before computing returns or drawdown, flag days where `netAssetValue` or `stockValue` drops sharply and recovers the next day, or is 0/missing. Skip or forward-fill them and say so; never report them as a real crash.
 - The full account value is the sum of the stock account (`nav-history`), Trứng vàng (`golden-egg-history`) and derivatives (`derivative-history`).
 - `pnl --type/--range` values are not confirmed; they mirror the web UI tabs (overview/stock/derivative; 1W, 1M, 3M, 6M, YTD, 1Y, 3Y, 5Y). If unsure, ask the user or try `nav-history` instead.

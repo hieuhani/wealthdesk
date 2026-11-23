@@ -12,8 +12,13 @@ const Io = std.Io;
 const endpoints = @import("endpoints.zig");
 const session = @import("session.zig");
 const http = @import("http.zig");
-const util = @import("util.zig");
 const openapi = @import("openapi.zig");
+const core = @import("core");
+const dates = core.dates;
+const jwt = core.jwt;
+const term = core.term;
+const fail = term.fail;
+const writeOut = term.writeOut;
 
 const version = "0.1.0";
 
@@ -196,10 +201,10 @@ fn parseFlags(arena: std.mem.Allocator, args: []const [:0]const u8) !Flags {
         } else if (eql(name, "custody")) {
             f.custody = v;
         } else if (eql(name, "from")) {
-            if (!util.isIsoDate(v)) return error.FromMustBeYYYYMMDD;
+            if (!dates.isIsoDate(v)) return error.FromMustBeYYYYMMDD;
             f.from = v;
         } else if (eql(name, "to")) {
-            if (!util.isIsoDate(v)) return error.ToMustBeYYYYMMDD;
+            if (!dates.isIsoDate(v)) return error.ToMustBeYYYYMMDD;
             f.to = v;
         } else if (eql(name, "days")) {
             f.days = try std.fmt.parseInt(u32, v, 10);
@@ -264,14 +269,14 @@ fn cmdLogin(ctx: *Ctx) !void {
         .account = if (previous) |p| p.account else null,
         .derivative_account = if (previous) |p| p.derivative_account else null,
         .custody_code = if (previous) |p| p.custody_code else null,
-        .created_at = util.nowUnix(ctx.io),
+        .created_at = dates.nowUnix(ctx.io),
     };
 
     if (s.account == null) s.account = firstAccount(ctx, &client, token) catch null;
     try session.save(ctx.arena, ctx.io, dir, s);
 
     std.debug.print("Logged in. Session saved to {s}/{s}\n", .{ dir, session.file_name });
-    if (util.jwtExp(ctx.arena, token)) |exp| printExpiry(ctx, exp);
+    if (jwt.exp(ctx.arena, token)) |exp| printExpiry(ctx, exp);
     if (s.account) |a| std.debug.print("Default account: {s} (change with `entradex use <account>`)\n", .{a});
 }
 
@@ -290,9 +295,9 @@ fn cmdStatus(ctx: *Ctx) !void {
     std.debug.print("Session: {s}/{s}\n", .{ dir, session.file_name });
     std.debug.print("Default account: {s}\n", .{s.account orelse "(none)"});
     if (s.derivative_account) |d| std.debug.print("Derivative account: {s}\n", .{d});
-    if (util.jwtExp(ctx.arena, s.token)) |exp| {
+    if (jwt.exp(ctx.arena, s.token)) |exp| {
         printExpiry(ctx, exp);
-        if (exp <= util.nowUnix(ctx.io)) std.process.exit(2);
+        if (exp <= dates.nowUnix(ctx.io)) std.process.exit(2);
     } else {
         std.debug.print("Token expiry: unknown (not a decodable JWT)\n", .{});
     }
@@ -309,7 +314,7 @@ fn cmdUse(ctx: *Ctx) !void {
 }
 
 fn printExpiry(ctx: *Ctx, exp: i64) void {
-    const now = util.nowUnix(ctx.io);
+    const now = dates.nowUnix(ctx.io);
     if (exp <= now) {
         std.debug.print("Token expired {d} min ago. Run `entradex login`.\n", .{@divFloor(now - exp, 60)});
     } else {
@@ -454,8 +459,8 @@ fn requireSession(ctx: *Ctx) !Auth {
         std.debug.print("Not logged in. Run `entradex login`.\n", .{});
         std.process.exit(2);
     };
-    if (util.jwtExp(ctx.arena, s.token)) |exp| {
-        if (exp <= util.nowUnix(ctx.io)) {
+    if (jwt.exp(ctx.arena, s.token)) |exp| {
+        if (exp <= dates.nowUnix(ctx.io)) {
             std.debug.print("Session expired. Run `entradex login`.\n", .{});
             std.process.exit(2);
         }
@@ -533,17 +538,17 @@ fn urlFor(ctx: *Ctx, client: *http.Client, auth: *Auth, e: *const endpoints.Endp
 }
 
 fn inputs(ctx: *Ctx, e: *const endpoints.Endpoint, account: ?[]const u8) !endpoints.Inputs {
-    const now = util.nowUnix(ctx.io);
+    const now = dates.nowUnix(ctx.io);
     const to = if (ctx.flags.to) |t| t else blk: {
         const b = try ctx.arena.create([10]u8);
-        break :blk util.vnDate(b, now, 0);
+        break :blk dates.vnDate(b, now, 0);
     };
     const from = if (ctx.flags.from) |f| f else blk: {
         const days = ctx.flags.days orelse e.default_days;
         const b = try ctx.arena.create([10]u8);
         // Count back from --to when given, so the window is always `days` long.
-        const anchor = if (ctx.flags.to) |t| try isoToUnixNoon(t) else now;
-        break :blk util.vnDate(b, anchor, days);
+        const anchor = if (ctx.flags.to) |t| try dates.isoToUnixNoon(t) else now;
+        break :blk dates.vnDate(b, anchor, days);
     };
     return .{
         .account = account,
@@ -555,22 +560,6 @@ fn inputs(ctx: *Ctx, e: *const endpoints.Endpoint, account: ?[]const u8) !endpoi
         .overrides = ctx.flags.overrides.items,
         .base_override = baseOverride(ctx),
     };
-}
-
-/// Unix seconds at 12:00 Vietnam time on an ISO date (safe anchor for day math).
-fn isoToUnixNoon(s: []const u8) !i64 {
-    const y = try std.fmt.parseInt(i64, s[0..4], 10);
-    const m = try std.fmt.parseInt(i64, s[5..7], 10);
-    const d = try std.fmt.parseInt(i64, s[8..10], 10);
-    // Days from civil (Howard Hinnant's algorithm).
-    const yy = if (m <= 2) y - 1 else y;
-    const era = @divFloor(yy, 400);
-    const yoe = yy - era * 400;
-    const mp = @mod(m + 9, 12);
-    const doy = @divFloor(153 * mp + 2, 5) + d - 1;
-    const doe = yoe * 365 + @divFloor(yoe, 4) - @divFloor(yoe, 100) + doy;
-    const days = era * 146097 + doe - 719468;
-    return days * std.time.s_per_day + 12 * 3600 - util.vn_offset_secs;
 }
 
 fn firstAccount(ctx: *Ctx, client: *http.Client, token: []const u8) ![]const u8 {
@@ -605,57 +594,18 @@ fn fetchAndPrint(ctx: *Ctx, client: *http.Client, token: []const u8, url: []cons
         std.debug.print("HTTP {d} for GET {s}\n{s}\n", .{ r.status, url, r.body });
         std.process.exit(3);
     }
-    if (ctx.flags.pretty) {
-        if (std.json.parseFromSliceLeaky(std.json.Value, ctx.arena, r.body, .{})) |v| {
-            const pretty = try std.json.Stringify.valueAlloc(ctx.arena, v, .{ .whitespace = .indent_2 });
-            try writeOut(ctx.io, pretty);
-            try writeOut(ctx.io, "\n");
-            return;
-        } else |_| {}
-    }
-    try writeOut(ctx.io, r.body);
-    if (r.body.len == 0 or r.body[r.body.len - 1] != '\n') try writeOut(ctx.io, "\n");
+    try term.printJson(ctx.arena, ctx.io, r.body, ctx.flags.pretty);
 }
 
 // ---------------------------------------------------------------------------
 // Terminal I/O
 
 fn prompt(ctx: *Ctx, label: []const u8, echo: bool) ![]const u8 {
-    try Io.File.stderr().writeStreamingAll(ctx.io, label);
-    return readLine(ctx, echo);
+    return term.prompt(ctx.arena, ctx.io, label, echo);
 }
 
 fn readLine(ctx: *Ctx, echo: bool) ![]const u8 {
-    const stdin = Io.File.stdin();
-    const is_tty = stdin.isTty(ctx.io) catch false;
-
-    var restore: ?std.posix.termios = null;
-    if (!echo and is_tty) {
-        if (std.posix.tcgetattr(stdin.handle)) |orig| {
-            var raw = orig;
-            raw.lflag.ECHO = false;
-            std.posix.tcsetattr(stdin.handle, .NOW, raw) catch {};
-            restore = orig;
-        } else |_| {}
-    }
-    defer if (restore) |orig| {
-        std.posix.tcsetattr(stdin.handle, .NOW, orig) catch {};
-        Io.File.stderr().writeStreamingAll(ctx.io, "\n") catch {};
-    };
-
-    var buf: [1024]u8 = undefined;
-    var reader = stdin.reader(ctx.io, &buf);
-    const line = (reader.interface.takeDelimiter('\n') catch return error.ReadFailed) orelse "";
-    return ctx.arena.dupe(u8, std.mem.trimEnd(u8, line, "\r"));
-}
-
-fn writeOut(io: Io, bytes: []const u8) !void {
-    try Io.File.stdout().writeStreamingAll(io, bytes);
-}
-
-fn fail(comptime fmt: []const u8, args: anytype) noreturn {
-    std.debug.print("error: " ++ fmt ++ "\n", args);
-    std.process.exit(1);
+    return term.readLine(ctx.arena, ctx.io, echo);
 }
 
 fn eql(a: []const u8, b: []const u8) bool {
@@ -664,7 +614,7 @@ fn eql(a: []const u8, b: []const u8) bool {
 
 test {
     _ = endpoints;
-    _ = util;
+    _ = session;
 }
 
 test "parseFlags handles values, overrides and rejects --password" {
@@ -684,7 +634,3 @@ test "parseFlags handles values, overrides and rejects --password" {
     try std.testing.expectEqualStrings("064C000000", g.custody.?);
 }
 
-test "isoToUnixNoon" {
-    // 2026-11-21 12:00 +07:00 == 05:00 UTC
-    try std.testing.expectEqual(@as(i64, 1795237200), try isoToUnixNoon("2026-11-21"));
-}

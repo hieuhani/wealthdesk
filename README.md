@@ -4,7 +4,7 @@ Read-only CLI for a DNSE **EntradeX** account, written in Zig 0.17.
 
 It talks to the same endpoints the EntradeX web app uses (reverse-engineered, undocumented), authenticated with your normal username/password. It **cannot place, modify or cancel orders**: the HTTP layer only knows how to POST the login form and send authenticated GETs. It also keeps the original HMAC client for DNSE's official OpenAPI (`entradex openapi accounts`).
 
-> These internal endpoints can change without notice. If a command starts returning 404 or a different shape, check the request in the web app's DevTools and update the row in `src/endpoints.zig`.
+> These internal endpoints can change without notice. If a command starts returning 404 or a different shape, check the request in the web app's DevTools and update the row in `src/entradex/endpoints.zig`.
 
 ## Build
 
@@ -104,7 +104,7 @@ Parameter **names** were captured from the web app; some **value formats** were 
 - `efficiency`, `weekly-pnl` and `efficiency-derivative` send `txnDate` = `--to` (default today).
 - `pnl --type/--range`: values mirror the web UI tabs (overview / stock / derivative; 1W…5Y) but the exact strings are unconfirmed. Read them from DevTools once and pass them with `--type`/`--range`.
 
-When you confirm a format, update the defaults in `src/endpoints.zig`.
+When you confirm a format, update the defaults in `src/entradex/endpoints.zig`.
 
 ## Claude plugin: dnse-wealth
 
@@ -139,13 +139,14 @@ ENTRADEX_API_KEY=... ENTRADEX_API_SECRET=... entradex openapi accounts
 ## Layout
 
 ```
-src/main.zig        CLI parsing, commands, terminal I/O
-src/endpoints.zig   declarative endpoint table + URL builder (add endpoints here)
-src/http.zig        login POST + bearer GET (no other methods, no redirects)
-src/session.zig     session file (0600)
-src/util.zig        Vietnam-local dates, JWT expiry
-src/openapi.zig     official OpenAPI HMAC client
-.claude-plugin/       marketplace.json (this repo is a plugin marketplace)
-plugins/dnse-wealth/  Claude plugin: DNSE MCP + portfolio skills + the entradex skill
-tests/              mock server
+build.zig                    two modules: core + entradex (entradex may import only core)
+src/core/                    shared, network-free helpers: dates, JWT, HMAC signing, terminal, config files
+src/entradex/main.zig        CLI parsing, commands
+src/entradex/endpoints.zig   declarative endpoint table + URL builder (add endpoints here)
+src/entradex/http.zig        login POST + bearer GET (no other methods, no redirects)
+src/entradex/session.zig     session file (0600)
+src/entradex/openapi.zig     official OpenAPI client (GET /accounts)
+.claude-plugin/              marketplace.json (this repo is a plugin marketplace)
+plugins/dnse-wealth/         Claude plugin: DNSE MCP + portfolio skills + the entradex skill
+tests/                       mock server
 ```

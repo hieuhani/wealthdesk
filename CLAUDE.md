@@ -25,12 +25,13 @@ curl -s http://127.0.0.1:8765/__log      # requests the mock received (method, p
 
 | File | Role |
 |---|---|
-| `src/main.zig` | arg parsing, command dispatch, login/status/use/logout, `endpoints`/`url`/`raw`, terminal I/O |
-| `src/endpoints.zig` | **declarative endpoint table** + `buildUrl`. One row per data command |
-| `src/http.zig` | the only network code: `login()` (POST) and `get()` (bearer GET) |
-| `src/session.zig` | `~/.config/entradex/session.json` (0600): token, default account, created_at |
-| `src/util.zig` | Vietnam-local dates (fixed UTC+7), JWT `exp` decoding |
-| `src/openapi.zig` | official OpenAPI client (`entradex openapi accounts`) |
+| `build.zig` | builds `entradex` from two modules; `entradex` may import only `core` |
+| `src/core/` | shared, **network-free** helpers: `dates` (Vietnam-local, fixed UTC+7; RFC 1123), `jwt` (`exp` decoding), `signature` (DNSE OpenAPI HMAC signing), `term` (stdout, no-echo prompt, `fail`), `config` (config dir, 0600 files). A test in `root.zig` fails if any core file mentions the network |
+| `src/entradex/main.zig` | arg parsing, command dispatch, login/status/use/logout, `endpoints`/`url`/`raw` |
+| `src/entradex/endpoints.zig` | **declarative endpoint table** + `buildUrl`. One row per data command |
+| `src/entradex/http.zig` | the only network code: `login()` (POST) and `get()` (bearer GET) |
+| `src/entradex/session.zig` | `~/.config/entradex/session.json` (0600): token, default account, created_at |
+| `src/entradex/openapi.zig` | official OpenAPI client (`entradex openapi accounts`), GET only; signing comes from `core.signature` |
 | `.claude-plugin/marketplace.json` | makes the repo a plugin marketplace (`/plugin install dnse-wealth@entradex`) |
 | `plugins/dnse-wealth/` | Claude plugin: DNSE MCP (declared inline in its `plugin.json`), 7 skills, strategy-guard hook |
 | `plugins/dnse-wealth/skills/entradex/SKILL.md` | agent skill: question → command → fields, safety rules |
@@ -44,10 +45,11 @@ curl -s http://127.0.0.1:8765/__log      # requests the mock received (method, p
 - No `--password` flag (shell history). The password comes from a no-echo prompt, `--password-stdin` or `ENTRADEX_PASSWORD`.
 - Don't commit `session.json`, tokens, account numbers or custody codes (redact them in fixtures, docs and logs).
 - `ENTRADEX_BASE_URL_OVERRIDE` is a test hook; keep the stderr warning when it's set.
+- **`core` stays network-free**, and `entradex` imports only `core` (see `build.zig`). A future write/trading CLI (e.g. for the Lightspeed API) goes in `src/trade/` as a **separate executable** with its own HTTP layer, credentials and plugin. Never add its module to `entradex`'s imports, and never move write code into `core`.
 
 ## Adding an endpoint
 
-1. Add a row to `endpoints.all` in `src/endpoints.zig`: `command`, `host` (`api`/`api-ds`/`api-bo`), `path` (use `{account}` / `{custody}` for path substitution), `params` with a `Source` (`account`, `custody`, `from_date`, `to_date`, `page_size`, `page_index`, `literal`, or `flag = "<cli flag>"`), `default_days`, `summary`, `returns`. Set `derivative = true` when the account is the derivative sub-account (it then never falls back to the stock default).
+1. Add a row to `endpoints.all` in `src/entradex/endpoints.zig`: `command`, `host` (`api`/`api-ds`/`api-bo`), `path` (use `{account}` / `{custody}` for path substitution), `params` with a `Source` (`account`, `custody`, `from_date`, `to_date`, `page_size`, `page_index`, `literal`, or `flag = "<cli flag>"`), `default_days`, `summary`, `returns`. Set `derivative = true` when the account is the derivative sub-account (it then never falls back to the stock default).
 2. If it introduces a new optional flag, add the name to `named_flags` in `main.zig`.
 3. Add a `buildUrl` test, update the README command table and `plugins/dnse-wealth/skills/entradex/SKILL.md`. If the new data helps a workflow, reference it from the relevant plugin skill (e.g. `portfolio-review`, `rebalance-plan`).
 
