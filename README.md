@@ -1,4 +1,25 @@
-# entradex
+# wealthdesk
+
+Personal wealth management with Claude: your whole financial picture, checked against rules you wrote yourself. Portfolio management is the first main feature. Each data source is a separate, read-only connector, so new ones (such as a bank-feed API) can be added without touching the rest.
+
+| Component | What it is |
+|---|---|
+| [`plugins/wealthdesk/`](plugins/wealthdesk/README.md) | The Claude plugin: skills for portfolio reviews, rebalancing, stock research, theses, sector cycles and market briefs, plus the DNSE MCP server |
+| `entradex` CLI (`src/entradex/`) | Read-only connector for a DNSE EntradeX stock account (documented below) |
+| `src/core/` | Shared, network-free Zig helpers for the CLIs |
+
+## Claude plugin: wealthdesk
+
+This repo is also a plugin marketplace, so in Claude Code:
+
+```
+/plugin marketplace add ~/Code/hieuhani/wealthdesk     # or <owner>/wealthdesk once it's on GitHub
+/plugin install wealthdesk@wealthdesk
+```
+
+The plugin also runs in the Claude app (claude.ai web, desktop or mobile), but **the `entradex` CLI only works in Claude Code on your own machine**, because only Claude Code can run local commands. In Claude Code, put the CLI on your PATH (`zig build -Doptimize=ReleaseSafe --prefix ~/.local`) and run `entradex login` yourself. In the Claude app, or wherever the CLI isn't installed, the plugin uses DNSE market data plus your `portfolio/holdings.md` snapshot. See [`plugins/wealthdesk/README.md`](plugins/wealthdesk/README.md) for setup, the DNSE sign-in and the strategy guard.
+
+## entradex CLI
 
 Read-only CLI for a DNSE **EntradeX** account, written in Zig 0.17.
 
@@ -6,7 +27,7 @@ It talks to the same endpoints the EntradeX web app uses (reverse-engineered, un
 
 > These internal endpoints can change without notice. If a command starts returning 404 or a different shape, check the request in the web app's DevTools and update the row in `src/entradex/endpoints.zig`.
 
-## Build
+### Build
 
 ```sh
 zig build                                   # debug build → zig-out/bin/entradex
@@ -15,7 +36,7 @@ zig build test                              # unit tests
 cp zig-out/bin/entradex ~/.local/bin/       # or anywhere on PATH
 ```
 
-## Sign in
+### Sign in
 
 ```sh
 entradex login                                    # prompts; password typed with echo off
@@ -34,7 +55,7 @@ entradex use <account> # change the default sub-account
 entradex logout
 ```
 
-## Commands
+### Commands
 
 | Command | What it returns | Default window |
 |---|---|---|
@@ -95,7 +116,7 @@ entradex raw '/deal-service/deals?accountNo={account}' --host api
 
 Output is the API's JSON on stdout; messages go to stderr. Exit codes: `0` ok, `1` error, `2` not logged in / session expired, `3` HTTP error.
 
-## Things to verify on first run
+### Things to verify on first run
 
 Parameter **names** were captured from the web app; some **value formats** were not:
 
@@ -106,20 +127,7 @@ Parameter **names** were captured from the web app; some **value formats** were 
 
 When you confirm a format, update the defaults in `src/entradex/endpoints.zig`.
 
-## Claude plugin: dnse-wealth
-
-`plugins/dnse-wealth/` is a Claude plugin that pairs this CLI with DNSE's MCP server (market, company, financial, sector and strategy data). It adds skills for portfolio reviews against your written rules, rebalancing plans, stock research, theses, sector cycles and market briefs. Its `entradex` skill (`plugins/dnse-wealth/skills/entradex/SKILL.md`) tells Claude which CLI command answers which question.
-
-This repo is also a plugin marketplace, so in Claude Code:
-
-```
-/plugin marketplace add ~/Code/hieuhani/entradex     # or <owner>/entradex once it's on GitHub
-/plugin install dnse-wealth@entradex
-```
-
-The plugin also runs in the Claude app (claude.ai web, desktop or mobile), but **this CLI only works in Claude Code on your own machine**, because only Claude Code can run local commands. In Claude Code, put the CLI on your PATH (`zig build -Doptimize=ReleaseSafe --prefix ~/.local`) and run `entradex login` yourself. In the Claude app, or wherever the CLI isn't installed, the plugin uses DNSE market data plus your `portfolio/holdings.md` snapshot. See `plugins/dnse-wealth/README.md` for setup, the DNSE sign-in and the strategy guard.
-
-## Testing without hitting DNSE
+### Testing without hitting DNSE
 
 `tests/mock_server.py` mocks the login and a few endpoints. `ENTRADEX_BASE_URL_OVERRIDE` redirects every host to it (the CLI prints a warning whenever it's set):
 
@@ -130,13 +138,13 @@ echo demo | ./zig-out/bin/entradex login --username demo --password-stdin
 ./zig-out/bin/entradex deals --pretty
 ```
 
-## Official OpenAPI
+### Official OpenAPI
 
 ```sh
 ENTRADEX_API_KEY=... ENTRADEX_API_SECRET=... entradex openapi accounts
 ```
 
-## Layout
+### Source layout
 
 ```
 build.zig                    two modules: core + entradex (entradex may import only core)
@@ -147,6 +155,6 @@ src/entradex/http.zig        login POST + bearer GET (no other methods, no redir
 src/entradex/session.zig     session file (0600)
 src/entradex/openapi.zig     official OpenAPI client (GET /accounts)
 .claude-plugin/              marketplace.json (this repo is a plugin marketplace)
-plugins/dnse-wealth/         Claude plugin: DNSE MCP + portfolio skills + the entradex skill
+plugins/wealthdesk/          Claude plugin: skills, DNSE MCP, strategy guard
 tests/                       mock server
 ```

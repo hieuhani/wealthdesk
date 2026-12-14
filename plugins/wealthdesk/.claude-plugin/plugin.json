@@ -1,0 +1,24 @@
+{
+  "name": "wealthdesk",
+  "version": "0.2.0",
+  "description": "Personal wealth management: your whole financial picture against your own written rules. Portfolio reviews, rebalancing plans, stock research, theses, sector cycles and market briefs today, with stock data from DNSE (MCP + the read-only entradex CLI); more data sources such as bank feeds later.",
+  "author": {
+    "name": "Hieu"
+  },
+  "keywords": [
+    "wealth-management",
+    "personal-finance",
+    "portfolio",
+    "investing",
+    "stocks",
+    "vietnam",
+    "dnse",
+    "entradex"
+  ],
+  "mcpServers": {
+    "dnse": {
+      "type": "http",
+      "url": "https://mcp.dnse.com.vn/mcp"
+    }
+  }
+}

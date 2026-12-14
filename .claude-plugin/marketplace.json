@@ -1,17 +1,17 @@
 {
-  "name": "entradex",
+  "name": "wealthdesk",
   "owner": {
     "name": "Hieu Tran"
   },
   "metadata": {
-    "description": "Read-only DNSE EntradeX tooling: the entradex CLI's companion Claude plugin."
+    "description": "wealthdesk: a personal wealth-management Claude plugin and its data connectors (the read-only entradex CLI for DNSE EntradeX)."
   },
   "plugins": [
     {
-      "name": "dnse-wealth",
-      "source": "./plugins/dnse-wealth",
-      "description": "Rule-based portfolio management for a DNSE EntradeX account: reviews, rebalancing, stock research, theses, sector cycles and market briefs, using DNSE MCP and the entradex CLI.",
-      "version": "0.1.2",
+      "name": "wealthdesk",
+      "source": "./plugins/wealthdesk",
+      "description": "Personal wealth management: portfolio reviews, rebalancing, stock research, theses, sector cycles and market briefs against your own rules. Stock data from DNSE; bank feeds planned.",
+      "version": "0.2.0",
       "category": "finance"
     }
   ]

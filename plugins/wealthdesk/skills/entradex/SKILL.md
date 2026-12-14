@@ -1,6 +1,6 @@
 ---
 name: entradex
-description: Read a DNSE EntradeX brokerage account through the read-only `entradex` CLI — positions with cost basis, cash, account value history, P&L, orders, cash flows, dividends, fees, trading scorecard, Trứng vàng, derivatives. Use for any question about the user's own EntradeX/DNSE portfolio or trades, and whenever another dnse-wealth skill needs live account data.
+description: Read a DNSE EntradeX brokerage account through the read-only `entradex` CLI — positions with cost basis, cash, account value history, P&L, orders, cash flows, dividends, fees, trading scorecard, Trứng vàng, derivatives. Use for any question about the user's own EntradeX/DNSE portfolio or trades, and whenever another wealthdesk skill needs live account data.
 ---
 
 # EntradeX (read-only)

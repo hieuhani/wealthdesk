@@ -11,7 +11,7 @@ Check the portfolio against the user's own written rules and report what needs a
 
 Find the portfolio docs in this order and use the first that exists:
 1. A claude.ai Project doc folder `portfolio/` (read with the Projects tool if available).
-2. `$DNSE_WEALTH_HOME/` on disk.
+2. `$WEALTHDESK_HOME/` on disk (older setups: `$DNSE_WEALTH_HOME/`).
 3. `./portfolio/` in the current folder.
 
 Files: `ips.yaml` (rules), `theses.yaml` (reason to own each stock), `holdings.md` (last snapshot). If `ips.yaml` is missing, offer to create one from `references/ips-template.yaml` and stop the review until the user has filled in their targets: a review without written rules is just opinion.
