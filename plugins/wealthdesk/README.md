@@ -63,7 +63,8 @@ Try: "review my portfolio", "where should this month's 40M go", "research HSG", 
 
 1. **Install the plugin.** It lives in the `wealthdesk` repo, which is also a plugin marketplace:
    ```
-   /plugin marketplace add ~/Code/hieuhani/wealthdesk      # or <owner>/wealthdesk once it's on GitHub
+   /plugin marketplace add hieuhani/wealthdesk              # from GitHub
+   /plugin marketplace add ~/Code/hieuhani/wealthdesk       # or from a local clone, while developing
    /plugin install wealthdesk@wealthdesk
    ```
    In the Claude app, install the packaged `.plugin` file instead.

@@ -13,7 +13,8 @@ Personal wealth management with Claude: your whole financial picture, checked ag
 This repo is also a plugin marketplace, so in Claude Code:
 
 ```
-/plugin marketplace add ~/Code/hieuhani/wealthdesk     # or <owner>/wealthdesk once it's on GitHub
+/plugin marketplace add hieuhani/wealthdesk              # from GitHub
+/plugin marketplace add ~/Code/hieuhani/wealthdesk       # or from a local clone, while developing
 /plugin install wealthdesk@wealthdesk
 ```
 
